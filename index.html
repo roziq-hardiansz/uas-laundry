@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistem Laundry - Pencatatan Pesanan &amp; Pelanggan</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Halaman Login (Khusus 4 Petugas) -->
+  <main id="view-login" class="login-wrap">
+    <section class="login-card" aria-labelledby="judul-login">
+      <div class="brand-mark">SL</div>
+      <h1 id="judul-login">Sistem Pencatatan Laundry</h1>
+      <p class="subtitle">Masuk khusus petugas laundry (pelanggan tidak menggunakan aplikasi ini).</p>
+
+      <div id="login-alert" class="alert alert-error" role="alert" hidden></div>
+
+      <form id="form-login" novalidate>
+        <div class="field">
+          <label for="login-username">Nama Pengguna</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Contoh: sri" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Kata Sandi</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+        </div>
+        <button id="btn-login" type="submit" class="btn btn-primary btn-block">Masuk</button>
+      </form>
+      <p class="login-hint">Belum ada akun petugas? Jalankan <code>setup_petugas.php</code> satu kali di browser lokal.</p>
+    </section>
+  </main>
+
+  <!-- Aplikasi Utama -->
+  <div id="view-app" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-brand">
+          <span class="brand-mark small">SL</span>
+          <div>
+            <strong>Sistem Pencatatan Laundry</strong>
+            <span class="topbar-sub">Prioritas kilat · Identitas nomor HP unik</span>
+          </div>
+        </div>
+        <div class="topbar-user">
+          <span id="petugas-label">Petugas</span>
+          <button id="btn-logout" type="button" class="btn btn-outline-light btn-sm">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Menu utama">
+      <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="kerja">Daftar Kerja</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="pesanan-baru">Pesanan Baru</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="pelanggan">Pelanggan &amp; Riwayat</button>
+    </nav>
+
+    <main class="container">
+      <!-- TAB 1: DAFTAR KERJA -->
+      <section id="panel-kerja" class="tab-panel active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Antrean Aktif</span>
+            <strong id="stat-aktif" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card stat-kilat">
+            <span class="stat-label">Paket Kilat Aktif</span>
+            <strong id="stat-kilat" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card stat-siap">
+            <span class="stat-label">Siap Diambil</span>
+            <strong id="stat-siap" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Diambil / Batal</span>
+            <strong id="stat-selesai" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Daftar Kerja Cucian</h2>
+              <p class="muted">Paket <strong>kilat</strong> selalu di paling atas, selebihnya urut waktu masuk paling awal. Pesanan <em>diambil</em> dan <em>batal</em> otomatis disembunyikan.</p>
+            </div>
+            <div class="toolbar">
+              <select id="filter-paket" aria-label="Filter paket">
+                <option value="">Semua paket</option>
+                <option value="kilat">Kilat saja</option>
+                <option value="reguler">Reguler saja</option>
+              </select>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="toggle-semua">
+                Tampilkan diambil &amp; batal
+              </label>
+              <button type="button" id="btn-refresh-kerja" class="btn btn-secondary btn-sm">Muat Ulang</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nota / Masuk</th>
+                  <th>Pelanggan &amp; Alamat Antar</th>
+                  <th>Paket &amp; Berat</th>
+                  <th>Catatan &amp; Saran</th>
+                  <th>Kategori (Bisa Diubah)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-kerja">
+                <tr><td colspan="6" class="empty">Memuat daftar kerja...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PESANAN BARU -->
+      <section id="panel-pesanan-baru" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Terima Pesanan Baru</h2>
+              <p class="muted">Tulis catatan cucian jika ada, lalu gunakan tombol <strong>Analisis Catatan (AI)</strong>. Jika AI gangguan, pesanan tetap bisa disimpan dengan kategori manual.</p>
+            </div>
+          </div>
+
+          <div id="pesanan-alert" class="alert" role="alert" hidden></div>
+
+          <form id="form-pesanan" novalidate>
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="cari-pelanggan-pilih">Cari cepat pelanggan (nama / nomor HP)</label>
+                <div class="inline-row">
+                  <input id="cari-pelanggan-pilih" type="search" placeholder="Ketik nama (mis. Dewi) atau nomor HP">
+                  <button type="button" id="btn-ke-pelanggan" class="btn btn-secondary">+ Pelanggan Baru</button>
+                </div>
+              </div>
+
+              <div class="field span-2">
+                <label for="ps-pelanggan">Pilih Pelanggan *</label>
+                <select id="ps-pelanggan" required>
+                  <option value="">-- Pilih pelanggan --</option>
+                </select>
+                <p id="info-pelanggan-terpilih" class="helper"></p>
+              </div>
+
+              <div class="field">
+                <label for="ps-berat">Berat Cucian (kg) *</label>
+                <input id="ps-berat" type="number" step="0.1" min="0.1" max="500" placeholder="Contoh: 3.5" required>
+              </div>
+
+              <div class="field">
+                <label for="ps-paket">Paket *</label>
+                <select id="ps-paket" required>
+                  <option value="reguler">Reguler</option>
+                  <option value="kilat">Kilat (Prioritas teratas)</option>
+                </select>
+              </div>
+
+              <div class="field span-2">
+                <label for="ps-catatan">Catatan Cucian</label>
+                <textarea id="ps-catatan" rows="3" placeholder="Contoh: Kemeja putih kena kopi, terus ada batik baru lunturan jangan dicampur."></textarea>
+                <div class="ai-bar">
+                  <button type="button" id="btn-ai" class="btn btn-accent">Analisis Catatan (AI)</button>
+                  <span id="ai-status-text" class="muted">AI hanya memberi saran; Anda tetap bisa mengubah kategorinya.</span>
+                </div>
+                <div id="ai-feedback" class="alert" role="status" hidden></div>
+              </div>
+
+              <div class="field">
+                <label for="ps-kategori">
+                  Kategori Penanganan *
+                  <span id="badge-sumber" class="badge badge-manual">Manual</span>
+                </label>
+                <select id="ps-kategori" required>
+                  <option value="biasa">Biasa</option>
+                  <option value="noda">Noda</option>
+                  <option value="rawan_luntur">Rawan Luntur</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="ps-saran">Saran Penanganan Singkat (opsional)</label>
+                <input id="ps-saran" type="text" maxlength="220" placeholder="Diisi AI atau ketik manual">
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="btn-simpan-pesanan" class="btn btn-primary">Simpan Pesanan</button>
+              <button type="reset" id="btn-reset-pesanan" class="btn btn-secondary">Kosongkan Form</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: PELANGGAN & RIWAYAT -->
+      <section id="panel-pelanggan" class="tab-panel" hidden>
+        <div class="two-col">
+          <div class="card">
+            <h2>Tambah Pelanggan Baru</h2>
+            <p class="muted">Satu nomor HP hanya boleh dipakai satu pelanggan. Alamat wajib diisi untuk pengantaran.</p>
+            <div id="pelanggan-alert" class="alert" role="alert" hidden></div>
+            <form id="form-pelanggan" novalidate>
+              <div class="field">
+                <label for="pl-nama">Nama Pelanggan *</label>
+                <input id="pl-nama" type="text" maxlength="100" placeholder="Contoh: Dewi Anggraini" required>
+              </div>
+              <div class="field">
+                <label for="pl-hp">Nomor HP (Unik) *</label>
+                <input id="pl-hp" type="tel" maxlength="20" placeholder="Contoh: 081234567890" required>
+              </div>
+              <div class="field">
+                <label for="pl-alamat">Alamat Antar *</label>
+                <textarea id="pl-alamat" rows="3" placeholder="Alamat lengkap rumah pelanggan" required></textarea>
+              </div>
+              <button type="submit" id="btn-simpan-pelanggan" class="btn btn-primary btn-block">Simpan Pelanggan</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Daftar Pelanggan</h2>
+              <form id="form-cari-pelanggan" class="search-form">
+                <input id="input-cari-pelanggan" type="search" placeholder="Cari nama atau nomor HP">
+                <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+              </form>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nama &amp; Alamat</th>
+                    <th>No. HP (Unik)</th>
+                    <th>Pesanan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-pelanggan">
+                  <tr><td colspan="4" class="empty">Memuat data pelanggan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Riwayat Pelanggan -->
+  <div id="modal-riwayat" class="modal" role="dialog" aria-modal="true" aria-labelledby="judul-riwayat" hidden>
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <div>
+          <h2 id="judul-riwayat">Riwayat Pelanggan</h2>
+          <p id="subjudul-riwayat" class="muted"></p>
+        </div>
+        <button type="button" id="btn-tutup-modal" class="btn btn-secondary btn-sm">Tutup</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nota &amp; Waktu Masuk</th>
+              <th>Paket</th>
+              <th>Berat</th>
+              <th>Kategori &amp; Catatan</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-riwayat"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
